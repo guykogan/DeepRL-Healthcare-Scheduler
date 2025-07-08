@@ -1,0 +1,159 @@
+Annotation:
+
+What I was trying to accomplish:
+I wanted to automate the search for the best Q-learning hyperparameters in my scheduler. I had already tested a few alpha, gamma, and rar combos by hand, but it was super slow and inconsistent. So the goal was to write a clean script that tries all the combinations in a grid, runs the full training, and then ranks which ones actually work best.
+
+Why I phrased the prompt this way:
+I tried to be clear and give a full outline of what I wanted. I listed the ranges for alpha, gamma, and rar, explained the steps I wanted in the loop, and asked it to save performance metrics and return the top configs. I also named the file upfront so it would know this was supposed to become a real module in my repo.
+
+How I evaluated the response:
+The initial version was great, it handled the hyperparameter loop, trained the models, evaluated the results, and saved the CSV. The code was readable and modular. I then realized the sorting logic was wrong because it ranked by no-show rate, and I actually cared most about maximizing how many patients were seen while still using the schedule effectively.
+
+What I used or changed:
+I used basically the whole script, but asked to change the sorting logic at the end to sort by seen first, then slot_utilization. That gave me a more useful top 5. I also renamed the output file to QScheduler_Hyperparameter_Results.csv and used it in my README. This script was a key part of proving my model actually learns something useful and isn't just getting lucky with fixed params.
+
+
+--- User Prompt 1 ---
+
+I'm working on a reinforcement learning-based patient scheduling system using a custom QScheduler class that wraps a Q-learning agent (QLearner). I’ve already tested a few static combinations of hyperparameters (alpha, gamma, and rar), but now I want to automate a full grid search across all combinations in the ranges:
+
+alpha: 0.0 to 1.0 (step 0.1)
+gamma: 0.0 to 1.0 (step 0.1)
+rar: 0.0 to 1.0 (step 0.1)
+
+For each combination, I want to:
+
+1. Initialize a new QLearner with those values
+2. Run training over a 1000 episodes or until convergence
+3. Evaluate the trained scheduler on the patient dataset
+4. Collect and log the key performance metrics: no-show rate, average wait time, utilization, etc
+
+After all combinations are tested, return the top 5 performing configurations based on a composite score or sort metric (lowest no-show rate, highest utilization, etc...)
+
+Can you help me generate a clean version of this logic in a new file named Driver_Hyperparameter_Sweep.py and performance reporting? I want it clean, readable, and efficient
+
+--- AI Response 1 ---
+
+<Full content of Driver_Hyperparameter_Sweep.py>
+
+--- User Prompt 2 ---
+
+Please show me the code on visibly on here instead of link for download to the file.
+
+--- AI Response 2 ---
+
+<
+"""
+Driver.py
+
+Author: Guy Kogan
+
+This script runs the patient scheduling simulation using both a heuristic scheduler
+and a reinforcement learning Q-Learner. It runs a full sweep of hyperparameter combinations
+(alpha, gamma, rar) and reports the best 5 configurations based on lowest no-show rate and
+highest slot utilization.
+"""
+
+from Patient_Generator import generate_patients
+from Scheduler_Receptionist import run_scheduler
+from QScheduler import QScheduler
+from QLearner import QLearner
+import pandas as pd
+import numpy as np
+from itertools import product
+
+config = {
+    "providers": 3,
+    "max_schedule_window": 27,
+    "seed": 42,
+    "num_patients": 1000,
+    "num_episodes": 1000
+}
+
+def run_program():
+    providers = config["providers"]
+    seed = config["seed"]
+    max_schedule_window = config["max_schedule_window"]
+    num_patients = config["num_patients"]
+    num_episodes = config["num_episodes"]
+
+    # --- Generate Patients & Run Heuristic Scheduler ---
+    patients_df = generate_patients(seed=seed, n_patients=num_patients)
+    appts_heuristic = run_scheduler(patients_df.copy(), n_providers=providers)
+
+    # --- Define hyperparameter grid ---
+    alphas = [round(a, 1) for a in np.arange(0.0, 1.1, 0.1)]
+    gammas = [round(g, 1) for g in np.arange(0.0, 1.1, 0.1)]
+    rars = [round(r, 1) for r in np.arange(0.0, 1.1, 0.1)]
+    hyperparam_combinations = list(product(alphas, gammas, rars))
+    results = []
+
+    for i, (alpha, gamma, rar) in enumerate(hyperparam_combinations):
+        print(f"Testing combo {i+1}/{len(hyperparam_combinations)}: alpha={alpha}, gamma={gamma}, rar={rar}")
+
+        qlearner = QLearner(num_states=1944, num_actions=max_schedule_window,
+                            alpha=alpha, gamma=gamma, rar=rar, radr=0.99)
+
+        qs = QScheduler(qlearner, n_providers=providers, max_schedule_window=max_schedule_window)
+        qs.train(n_episodes=num_episodes, n_patients=num_patients)
+
+        appts_qlearner = qs.run_episode(patients_df.copy(), training=False)
+        scheduled = appts_qlearner.dropna(subset=['scheduled_day'])
+        seen = scheduled['seen'].sum()
+        no_show_rate = (1 - seen / len(scheduled)) * 100 if len(scheduled) > 0 else 100
+        utilization = scheduled['appointment_length_min'].sum() / (
+            scheduled['scheduled_day'].nunique() * providers * 540) * 100
+
+        results.append({
+            "alpha": alpha,
+            "gamma": gamma,
+            "rar": rar,
+            "no_show_rate": round(no_show_rate, 2),
+            "slot_utilization": round(utilization, 2),
+            "scheduled": len(scheduled),
+            "seen": int(seen)
+        })
+
+    # --- Report best results ---
+    df_results = pd.DataFrame(results)
+    df_results = df_results.sort_values(by=["no_show_rate", "slot_utilization"], ascending=[True, False])
+
+    print("\nTop 5 Best Performing Hyperparameter Combos:")
+    print(df_results.head(5).to_string(index=False))
+
+    # Optional: save results to CSV
+    df_results.to_csv("QScheduler_Hyperparameter_Results.csv", index=False)
+
+if __name__ == '__main__':
+    run_program()
+>
+
+--- User Prompt 3 ---
+
+Top 5 Best Performing Hyperparameter Combos:
+ alpha  gamma  rar  no_show_rate  slot_utilization  scheduled  seen
+   0.0    0.0  0.0           9.5             100.0        358   324
+   0.0    0.0  0.1           9.5             100.0        358   324
+   0.0    0.0  0.2           9.5             100.0        358   324
+   0.0    0.0  0.3           9.5             100.0        358   324
+   0.0    0.0  0.4           9.5             100.0        358   324
+
+Process finished with exit code 0
+
+These results found the best no_show_rate but I actually am looking for the most seen patients instead. Please change my code to instead search for this.
+
+--- AI Response 2 ---
+
+✅ Updated Sorting Block (Replace in Driver_Hyperparameter_Sweep.py)
+Find this block at the end of your current sweep script:
+
+python
+Copy
+Edit
+df_results = df_results.sort_values(by=["no_show_rate", "slot_utilization"], ascending=[True, False])
+🔁 Replace it with this:
+
+python
+Copy
+Edit
+df_results = df_results.sort_values(by=["seen", "slot_utilization"], ascending=[False, False])
