@@ -23,6 +23,7 @@ Patients vary in urgency, appointment preferences, and likelihood to no-show. Th
 | `Patient_Generator.py`     | Creates a synthetic list of patients with randomized urgency, flexibility, and request dates.              |
 | `Driver.py`                | Runs and compares both schedulers on a fixed dataset of 1000 patients about a month.                       |
 | `Driver_Hyperparameter_Sweep.py` | Performs a full grid search over learning parameters to find the best-performing Q-learning configuration. |
+| `Driver_Multi_Run_PatientVolume.py` | Runs a stress test across varying patient volumes (1000 to 1400), comparing seen vs unseen patient counts using both schedulers. Results are saved into structured subplots and output folders. |
 
 ---
 
@@ -119,6 +120,24 @@ python Driver_Hyperparameter_Sweep.py
 - Tests all alpha, gamma, rar combinations
 - Logs performance in `QScheduler_Hyperparameter_Results.csv`
 - Displays top 5 configurations
+
+### Option 3: Varying Patient Volumes (Seen vs Unseen Comparison)
+
+```bash
+python Driver_Multi_Run_PatientVolume.py
+```
+- Runs both schedulers (Q-Learner and receptionist) across patient counts of 1000, 1100, 1200, 1300, and 1400
+
+- Generates subplot graphs comparing "Seen" vs "Unseen" patients for each volume
+
+- Includes no-show rate annotations on each graph
+
+- Saves results to Multi_Run_PatientCount_Seed_Results/
+
+- Useful for evaluating how each scheduler generalizes across different workload sizes
+
+
+
 
 ---
 
