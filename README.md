@@ -127,13 +127,9 @@ python Driver_Hyperparameter_Sweep.py
 python Driver_Multi_Run_PatientVolume.py
 ```
 - Runs both schedulers (Q-Learner and receptionist) across patient counts of 1000, 1100, 1200, 1300, and 1400
-
 - Generates subplot graphs comparing "Seen" vs "Unseen" patients for each volume
-
 - Includes no-show rate annotations on each graph
-
 - Saves results to Multi_Run_PatientCount_Seed_Results/
-
 - Useful for evaluating how each scheduler generalizes across different workload sizes
 
 
